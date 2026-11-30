@@ -196,7 +196,7 @@ async function handleQrDetected(decodedText) {
 function resetJourney() {
   discoveredCount = 0;
   currentArtifact = null;
-  scanInstructions.textContent = "Find the Helix Fossil marker in the exhibit and scan it to begin your investigation.";
+  scanInstructions.textContent = "Find the Cincinnati city fossil marker in the exhibit and scan it to begin your investigation.";
   scanButton.textContent = "Try a sample scan";
   scanButton.disabled = false;
   scanButton.hidden = false;
@@ -270,7 +270,9 @@ async function restartExperience() {
   showScreen(welcomeScreen);
 }
 
-finishRestartButton.addEventListener("click", restartExperience);
+finishRestartButton.addEventListener("click", () => {
+  window.location.href = "games/index.html";
+});
 
 // Stop the camera when the visitor leaves the page.
 window.addEventListener("pagehide", () => {
