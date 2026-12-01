@@ -1,8 +1,11 @@
 $kind: http-request
 description: ""
-url: http://localhost:8080/business%20layer/api.php?action=submitStopFeedback&feedback=Interesting%20exhibit
+url: http://localhost:8080/business%20layer/api.php?action=submitStopFeedback
 method: POST
 queryParams:
   action: submitStopFeedback
-  feedback: Interesting%20exhibit
+body:
+  type: urlencoded
+  content:
+    feedback: This was an amazing place to be I liked it very much!!
 order: 6000

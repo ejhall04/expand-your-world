@@ -24,11 +24,12 @@ $user_id = isset($_COOKIE['user_id']) ? $_COOKIE['user_id'] : NULL;
 try {
     // tells controller to handle request
     $controller = new ApiController($db);
+    $requestData = array_merge($_GET, $_POST);
     $response = $controller->handle(
         $_SERVER['REQUEST_METHOD'] ?? '',
         $_GET['action'] ?? '',
         $_COOKIE['user_id'] ?? null,
-        $_GET
+        $requestData
     );
     if (isset($response['exception'])) {
         throw new Exception($response['exception']);

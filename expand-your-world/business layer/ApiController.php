@@ -19,6 +19,8 @@ class ApiController{
                     return $this->endSession($user_Id);
                 case 'submitStopFeedback':
                     return $this->submitStopFeedback($user_Id, $query['feedback'] ?? null);
+                case 'setArchetype':
+                    return $this->setArchetype($user_Id);
                 default:
                     return ['exception' => 'Unknown action'];
             }
@@ -116,8 +118,7 @@ class ApiController{
         }
         private function listTours(){
             $tours = new Tours($this->db);
-            $list = $tours -> list();
-            return ['body' -> $list];
+            return ['body' => $tours->list()];
         }
         private function getActiveSession($user_id){
             $sessions = new Sessions($this->db);
@@ -138,8 +139,30 @@ class ApiController{
                 return ['exception' => 'No active stop'];
             }
             $stops->feedback($user_id, $feedback);
-            
-           
+            return ['body' => 'Feedback submitted successfully'];
+        }
 
+        private function setArchetype($user_Id){
+            if($user_id == false){
+                return ['exception' => 'No user id'];
+            }
+            $sessions = new Sessions($this->db);
+            $session = $sessions->get_active_session($user_id);
+            if($session == false){
+                return ['exception' => 'No active session'];
+            }
+            $stops = new Stops($this->db);
+            $stop = $stops -> get_stop_from_user($user_id);
+            if($stop == false){
+                return ['exception' => 'No active stop'];
+            }
+            $tours = new Tours($this->db);
+            $current_object_id = $stop['object_id'];
+            $next_object = $tours->get_next_object($tour_id, $current_object_id);
+            if($next_object == NULL){
+                // calculate archetype
+            }else{
+                return ['exception' => 'No next object found'];
+            }
         }
     }
