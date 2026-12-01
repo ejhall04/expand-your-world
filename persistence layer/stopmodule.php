@@ -37,7 +37,7 @@ class Stops {
         $object_id = $stop['object_id'];
         $query = 
         'UPDATE ' . $this->table . ' 
-        SET feedback = ? 
+        SET feedback_text = ? 
         WHERE session_id = ? AND 
             object_id = ?';
         $stmt = $this->conn->prepare($query);
