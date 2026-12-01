@@ -51,18 +51,131 @@ if(game==="would-you-rather"){
  render();
 }
 if(game==="break-the-code"){
- const items=[
- {id:"cincy",name:"Cincinnati's city fossil",art:"cincy-fossil.jpg",desc:"Picture of Cincy city fossil on display"},
- {id:"dinner",name:"What's for Dinner? slab case",art:"whats-for-dinner.jpg",desc:"Slab with a worm burrowing where a trilobite's mouth would be"},
- {id:"donuts",name:"Ordovician donuts",art:"ordovician-donuts.jpg",desc:"Fossil of a bryozoan forming a ring"},
- {id:"extinction",name:"Silurian-Devonian case",art:"sd-case.jpg",desc:"Multiple fossils all displayed in the same case"}
+ // The four exhibit stops below define the correct walking order.
+ // Additional bank fossils are distractors and are not part of the answer.
+ const solution=[
+  {id:"cincy",name:"Cincinnati's city fossil",art:"cincy-fossil.jpg",desc:"Cincinnati's city fossil"},
+  {id:"outgrow",name:"Outgrowing a Skeleton",art:"outgrow.jpg",desc:"A slab showing a trilobite shedding its skeleton or molting"},
+  {id:"donuts",name:"Ordovician donuts",art:"ordovician-donuts.jpg",desc:"A ring-shaped bryozoan fossil"},
+  {id:"extinction",name:"Silurian–Devonian case",art:"sd-case.jpg",desc:"Fossils displayed together in the Silurian–Devonian case"}
  ];
- let order=[...items];const correct=items.map(x=>x.id);
- order.sort(() => Math.random() - 0.5)
- console.log(order)
- function render(){root.innerHTML="";root.append(el("p","small","Use the arrows to rearrange the image cards. Put the story in order from beginning to end."));
- const grid=el("div","sequence");order.forEach((item,i)=>{const card=el("div","sequence-card");const img=el("img","art");img.src=item.art;img.alt=item.desc;img.style="width:100%;height:105px;object-fit:contain";card.append(img,el("strong","",item.name),el("p","small",item.desc));const controls=el("div");controls.append(button("←",()=>move(i,-1),"secondary"),button("→",()=>move(i,1),"secondary"));card.append(controls);grid.append(card);});root.append(grid,button("Check my code",()=>{if(order.every((x,i)=>x.id===correct[i]))feedback("Code cracked! You put the fossils in the correct order.");else feedback("Not quite. Think about which stop you encountered first (you can go back through the exhibit if you need a reminder!)");}),button("Reset order",()=>{order=[...items];order.sort(() => Math.random() - 0.5);render();},"btn secondary"));}
- function move(i,d){const j=i+d;if(j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];render();}
+ const sortedBank=[
+  ...solution,
+  {id:"dinner",name:"What's for Dinner?",art:"whats-for-dinner.jpg",desc:"A slab showing a worm burrowing right where a trilobites mouth is"},
+  {id:"excavation lab",name:"Excavation Lab",art:"exacavation-lab.jpg",desc:"A window showing real paleontology projects in progress"},
+  {id:"tablet",name:"Fossil information tablet",art:"info-tablet.jpg",desc:"A digital tablet with different videos to choose from"},
+  {id:"seafloor",name:"Seafloor map",art:"seafloor-map.jpg",desc:"A large floor graphic with colored zones showing where each slab case fits in"}
+ ];
+ const bank= sortedBank.sort(() => Math.random() - 0.5)
+
+ const ROWS=6, answer=solution.map(x=>x.id);
+ let current=[],guesses=[],finished=false;
+ const bankWrap=el("section","fossil-bank");
+ const board=el("div","fossil-wordle-board");
+ const status=el("p","small","Choose four fossils from the bank to fill your first row.");
+ const bankTitle=el("h2","","Fossil bank");
+ const boardTitle=el("h2","","Your guesses");
+ const controls=el("div","actions");
+ const submit=button("Check row",submitGuess);
+ const undo=button("Remove last fossil",()=>{if(!finished){current.pop();render();}},"btn secondary");
+ const restart=button("Play again",resetGame,"btn secondary");
+ function tile(item,extraClass=""){
+  const b=button("",()=>choose(item.id),"fossil-bank-item "+extraClass);
+  b.setAttribute("aria-label",item.name);
+  const art=item.art?`<img src="${item.art}" alt="">`:`<span class="fossil-symbol" aria-hidden="true">${item.symbol}</span>`;
+  b.innerHTML=`${art}<span class="fossil-name">${item.name}</span>`;
+  b.disabled=finished||current.includes(item.id);
+  if(current.includes(item.id))b.classList.add("is-used");
+  return b;
+ }
+ function render(){
+  board.innerHTML="";
+  for(let r=0;r<ROWS;r++){
+   const row=el("div","fossil-guess-row");
+   row.setAttribute("aria-label",`Guess ${r+1}`);
+   const guess=guesses[r];
+   for(let c=0;c<4;c++){
+    const cell=el("div","fossil-guess-cell");
+    if(guess){
+     const item=bank.find(x=>x.id===guess.ids[c]);
+     cell.classList.add(guess.colors[c]);
+     cell.innerHTML=`${item.art?`<img src="${item.art}" alt="">`:`<span class="fossil-symbol">${item.symbol}</span>`}<span>${item.name}</span>`;
+    }else if(r===guesses.length){
+     const id=current[c],item=bank.find(x=>x.id===id);
+     cell.classList.add("is-current");
+     if(item)cell.innerHTML=`${item.art?`<img src="${item.art}" alt="">`:`<span class="fossil-symbol">${item.symbol}</span>`}<span>${item.name}</span>`;
+     else cell.innerHTML=`<span class="empty-slot">${c+1}</span>`;
+    }else{
+     cell.classList.add("is-empty");
+     cell.innerHTML=`<span class="empty-slot">·</span>`;
+    }
+    row.append(cell);
+   }
+   const rowLabel=el("span","guess-number",`${r+1}`);
+   row.prepend(rowLabel);
+   board.append(row);
+  }
+  bankWrap.innerHTML="";
+  bank.forEach(item=>bankWrap.append(tile(item)));
+  submit.disabled=finished||current.length!==4||guesses.length>=ROWS;
+  undo.disabled=finished||current.length===0||guesses.length>=ROWS;
+  controls.innerHTML="";
+  controls.append(submit,undo);
+  if(finished||guesses.length===ROWS)controls.append(restart);
+ }
+ function choose(id){
+  if(finished||guesses.length>=ROWS||current.length>=4||current.includes(id))return;
+  current.push(id);
+  status.textContent=`${current.length} of 4 fossils selected for guess ${guesses.length+1}.`;
+  render();
+ }
+ function scoreGuess(ids){
+  const colors=Array(4).fill("wrong");
+  const remaining={};
+  // First award exact-position matches.
+  ids.forEach((id,i)=>{if(id===answer[i])colors[i]="correct";else remaining[answer[i]]=(remaining[answer[i]]||0)+1;});
+  // Then award present-but-misplaced fossils, without double-counting.
+  ids.forEach((id,i)=>{if(colors[i]==="correct")return;if(remaining[id]>0){colors[i]="present";remaining[id]--;}});
+  return colors;
+ }
+ function submitGuess(){
+  if(current.length!==4||finished)return;
+  const colors=scoreGuess(current);
+  guesses.push({ids:[...current],colors});
+  const won=colors.every(c=>c==="correct");
+  current=[];
+  if(won){
+   finished=true;
+   status.textContent=`You found the walking order in ${guesses.length} ${guesses.length===1?"guess":"guesses"}!`;
+   feedback("Code cracked! Every fossil is in the correct position.");
+  }else if(guesses.length===ROWS){
+   finished=true;
+   status.textContent="You used all six guesses. The correct walking order is shown below.";
+   feedback("The correct order is revealed in the final row.");
+  }else{
+   const greens=colors.filter(c=>c==="correct").length;
+   const yellows=colors.filter(c=>c==="present").length;
+   status.textContent=`Guess ${guesses.length} checked: ${greens} in the right place, ${yellows} in the wrong place. You have ${ROWS-guesses.length} ${ROWS-guesses.length===1?"guess":"guesses"} left.`;
+  }
+  render();
+  if(finished){
+   const reveal=el("div","fossil-answer-reveal");
+   reveal.innerHTML="<strong>Correct fossil order</strong>";
+   solution.forEach((item,i)=>{
+    const line=el("div","answer-item");
+    line.innerHTML=`<span>${i+1}.</span>${item.art?`<img src="${item.art}" alt="">`:`<span class="fossil-symbol">${item.symbol}</span>`}<span>${item.name}</span>`;
+    reveal.append(line);
+   });
+   root.append(reveal);
+  }
+ }
+ function resetGame(){
+  current=[];guesses=[];finished=false;
+  status.textContent="Choose four fossils from the bank to fill your first row.";
+  root.querySelectorAll(".feedback,.fossil-answer-reveal").forEach(n=>n.remove());
+  render();
+ }
+ root.append(el("p","small","Select four fossils in the order you think you encountered them. After each guess, green means the fossil is in the correct spot, yellow means it belongs in the sequence but is in a different spot, and red means it is not one of the four exhibit stops. You have six rows to solve the sequence."),boardTitle,board,status,bankTitle,bankWrap,controls);
  render();
 }
 if(game==="word-search"){

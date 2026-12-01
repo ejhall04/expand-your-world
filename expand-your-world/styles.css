@@ -413,3 +413,8 @@ button:focus-visible { outline: 3px solid #1a7295; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .scan-frame.detected { animation: none; }
 }
+
+/* Completion screen: paired next-step choices */
+.completion-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+.completion-actions .secondary-button{display:inline-flex;align-items:center;justify-content:center;padding:13px 20px;border:1px solid #b8dce5;border-radius:999px;background:#e3f2f6;color:#14506a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.completion-actions .secondary-button:hover{background:#d4edf2}
