@@ -10,10 +10,10 @@ class Tours {
     }
 
     public function read($tour_id) {
-        $query = 'SELECT * FROM ' . $this->table . ' WHERE ' . 'id = ' . $tour_id;
+        $query = 'SELECT * FROM ' . $this->table . ' WHERE id = ?';
         $stmt = $this->conn->prepare($query);
-        $stmt->execute();
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);;
+        $stmt->execute([$tour_id]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
     public function list() {
         $query = 'SELECT id, name, description FROM ' . $this->table . ' ORDER BY name';
@@ -32,6 +32,12 @@ class Tours {
         $stmt = $this->conn->prepare($query);
         $stmt->execute([$tour_id, $tour_id, $current_object_id]);
         return $stmt->fetch(PDO::FETCH_ASSOC);
+    }
+    public function count_objects($tour_id) {
+        $query = 'SELECT COUNT(*) FROM tours_objects WHERE tour_id = ?';
+        $stmt = $this->conn->prepare($query);
+        $stmt->execute([$tour_id]);
+        return (int) $stmt->fetchColumn();
     }
     
 }
