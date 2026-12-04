@@ -54,17 +54,17 @@ if(game==="break-the-code"){
  // The four exhibit stops below define the correct walking order.
  // Additional bank fossils are distractors and are not part of the answer.
  const solution=[
-  {id:"cincy",name:"Cincinnati's city fossil",art:"cincy-fossil.jpg",desc:"Cincinnati's city fossil"},
-  {id:"outgrow",name:"Outgrowing a Skeleton",art:"outgrow.jpg",desc:"A slab showing a trilobite shedding its skeleton or molting"},
-  {id:"donuts",name:"Ordovician donuts",art:"ordovician-donuts.jpg",desc:"A ring-shaped bryozoan fossil"},
-  {id:"extinction",name:"Silurian–Devonian case",art:"sd-case.jpg",desc:"Fossils displayed together in the Silurian–Devonian case"}
+  {id:"cincy",name:"Cincinnati's city fossil",art:"CMC_CincyCityFossilText.jpg",desc:"Cincinnati's city fossil"},
+  {id:"outgrow",name:"Outgrowing a Skeleton",art:"CMC_OutgrowingASkeletonText.jpg",desc:"A slab showing a trilobite shedding its skeleton or molting"},
+  {id:"donuts",name:"Ordovician donuts",art:"CMC_OrdovicianDonutsText.jpg",desc:"A ring-shaped bryozoan fossil"},
+  {id:"extinction",name:"Silurian–Devonian case",art:"CMC_SDCaseText.jpg",desc:"Fossils displayed together in the Silurian–Devonian case"}
  ];
  const sortedBank=[
   ...solution,
-  {id:"dinner",name:"What's for Dinner?",art:"whats-for-dinner.jpg",desc:"A slab showing a worm burrowing right where a trilobites mouth is"},
-  {id:"excavation lab",name:"Excavation Lab",art:"exacavation-lab.jpg",desc:"A window showing real paleontology projects in progress"},
-  {id:"tablet",name:"Fossil information tablet",art:"info-tablet.jpg",desc:"A digital tablet with different videos to choose from"},
-  {id:"seafloor",name:"Seafloor map",art:"seafloor-map.jpg",desc:"A large floor graphic with colored zones showing where each slab case fits in"}
+  {id:"dinner",name:"What's for Dinner?",art:"CMC_WhatsForDinnerText.jpg",desc:"A slab showing a worm burrowing right where a trilobites mouth is"},
+  {id:"excavation lab",name:"Excavation Lab",art:"CMC_ExcavationLabText.jpg",desc:"A window showing real paleontology projects in progress"},
+  {id:"tablet",name:"Fossil information tablet",art:"CMC_InfoTabletText.jpg",desc:"A digital tablet with different videos to choose from"},
+  {id:"seafloor",name:"Seafloor map",art:"CMC_SeafloorMapText.jpg",desc:"A large floor graphic with colored zones showing where each slab case fits in"}
  ];
  const bank= sortedBank.sort(() => Math.random() - 0.5)
 
