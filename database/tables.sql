@@ -44,7 +44,7 @@ CREATE TABLE Archetypes (
 CREATE TABLE Sessions (
   session_id INTEGER PRIMARY KEY AUTO_INCREMENT,
   user_id VARCHAR(36) NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  ended_at DATETIME,
   active BOOLEAN DEFAULT 1,
   tour_id INTEGER NOT NULL,
   archetype VARCHAR(50),
@@ -67,6 +67,7 @@ CREATE TABLE Stops (
   session_id INTEGER NOT NULL,
   object_id INTEGER NOT NULL,
   time_of_stop DATETIME DEFAULT CURRENT_TIMESTAMP,
+  read_more BOOLEAN DEFAULT 0,
   feedback_text VARCHAR(255),
   PRIMARY KEY (session_id, object_id),
   FOREIGN KEY (session_id) REFERENCES Sessions(session_id),

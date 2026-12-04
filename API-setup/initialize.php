@@ -9,4 +9,5 @@
     require_once(ROOT . DS . 'persistence layer' . DS . 'stopmodule.php');
     require_once(ROOT . DS . 'persistence layer' . DS . 'tourmodule.php');
     require_once(ROOT . DS . 'persistence layer' . DS . 'usermodule.php');
+    require_once(ROOT . DS . 'persistence layer' . DS . 'archetypemodule.php');
 ?>

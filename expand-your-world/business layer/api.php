@@ -14,7 +14,7 @@ if (in_array($origin, $allowedOrigins, true)) {
     header('Vary: Origin');
     header('Access-Control-Allow-Credentials: true');
 }
-header("Content-Type: application/json");
+header('Content-Type: application/json; charset=UTF-8');
 
 // if no action is specified, end the script
 $action = isset($_GET['action']) ? $_GET['action'] : die();
