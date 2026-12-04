@@ -53,7 +53,7 @@ class ApiController{
             $objects = new Objects($this->db);
             $extended_description = $objects->read($stop['object_id']);
 
-            return ['body' => ['extended_description' => $extended_description]];
+            return ['body' => $extended_description['extended_description']];
         }else{
             return ['exception' => 'No current stop'];
         }
