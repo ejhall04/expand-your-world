@@ -242,7 +242,7 @@ async function showArtifactInvestigation() {
   // backend's archetype calculation. Fall back to the short description if
   // the API has no extended description configured for this object.
   try {
-    const extendedDescription = await apiGet("readMore");
+    const extendedDescription = await apiPost("readMore");
     modalArtifactCopy.textContent = typeof extendedDescription === "string" && extendedDescription.trim()
       ? extendedDescription
       : currentArtifact.description;

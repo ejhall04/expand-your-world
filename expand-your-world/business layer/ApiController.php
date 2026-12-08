@@ -21,6 +21,8 @@ class ApiController{
                     return $this->submitStopFeedback($user_Id, $query['feedback'] ?? null);
                 case 'setArchetype':
                     return $this->setArchetype($user_Id);
+                case 'readMore':
+                    return $this->readMore($user_Id);
                 default:
                     return ['exception' => 'Unknown action'];
             }
@@ -30,8 +32,6 @@ class ApiController{
                     return $this->listTours();
                 case 'getSession':
                     return $this->getActiveSession($user_Id);
-                case 'readMore':
-                    return $this->readMore($user_Id);
                 default:
                     return ['exception' => 'Unknown action'];
             }
