@@ -11,7 +11,6 @@ const scanNextArtifactButton = document.querySelector("#scanNextArtifactButton")
 const modalArtifactEyebrow = document.querySelector("#modalArtifactEyebrow");
 const modalArtifactTitle = document.querySelector("#modalArtifactTitle");
 const modalArtifactCopy = document.querySelector("#modalArtifactCopy");
-const finishRestartButton = document.querySelector("#finishRestartButton");
 const scanInstructions = document.querySelector("#scanInstructions");
 const progressLabel = document.querySelector("#progressLabel");
 const progressBar = document.querySelector("#progressBar");
@@ -21,33 +20,59 @@ const scanPreview = document.querySelector(".scan-preview");
 const scanStatusIcon = scanStatus.querySelector(".status-icon");
 const scanStatusText = scanStatus.querySelector("p");
 const completionResult = document.querySelector("#completionResult");
+const thankYouResult = document.querySelector("#thankYouResult");
+const viewArchetypeButton = document.querySelector("#viewArchetypeButton");
+const endExperienceButton = document.querySelector("#endExperienceButton");
 
-// Demo QR values are 1, 2, 3, and 4. Replace these with verified museum records later.
-const artifacts = [
-  { name: "Cincinnati city fossil", description: "This animal was related to starfish and lived in Cincinnati’s ancient sea roughly 450 million years ago. What would you look for to spot an ancient relative of a starfish?" },
-  { name: "Outgrowing a Skeleton", description: "Why might a slab contain so many apparently “headless” trilobite bodies? They weren’t headless bodies after all. Trilobites grew by molting—crawling out of an old outer skeleton. While soft, they were especially vulnerable." },
-  { name: "Ordovician donuts", description: "What do you think caused the hole in this fossil? The mystery is real. This colony may have grown around another object—but the object left no trace. Scientists still do not know exactly what happened." },
-  { name: "Silurian–Devonian case", description: "How do you think life on Earth would recover if there was a change in temperature? After a cold spell, the Earth warmed, seas rose, and ecosytems took millions of years to recover, but returned with greater diversity than before." }
-];
+// This prototype tour contains four stops. The API validates the actual object
+// IDs and their order; this value is used only for the progress display.
+const ARTIFACT_COUNT = 4;
+const API_URL = new URL("business%20layer/api.php", window.location.href).toString();
 
+let apiTours = [];
+let activeTour = null;
+let activeSession = null;
+let progressStorageKey = null;
 let discoveredCount = 0;
 let currentArtifact = null;
 let scanner = null;
 let scannerRunning = false;
 let scanLocked = false;
 let modalStage = "match";
+let journeyInitialized = false;
 
-async function showScreen(screenToShow) {
-  welcomeScreen.hidden = screenToShow !== welcomeScreen;
-  instructionScreen.hidden = screenToShow !== instructionScreen;
-  scanScreen.hidden = screenToShow !== scanScreen;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+async function apiRequest(method, action, data = {}) {
+  const url = `${API_URL}?action=${encodeURIComponent(action)}`;
+  const options = {
+    method,
+    credentials: "same-origin",
+    headers: { "Accept": "application/json" }
+  };
+
+  if (method === "POST") {
+    options.headers["Content-Type"] = "application/x-www-form-urlencoded;charset=UTF-8";
+    options.body = new URLSearchParams(data).toString();
+  }
+
+  const response = await fetch(url, options);
+  const raw = await response.text();
+  let result;
+
+  try {
+    result = raw ? JSON.parse(raw) : null;
+  } catch {
+    throw new Error(`The ${action} API returned an unreadable response.`);
+  }
+
+  if (!response.ok || result?.exception) {
+    throw new Error(result?.exception || `${action} failed (${response.status}).`);
+  }
+
+  return result;
 }
 
-function updateProgress() {
-  progressLabel.textContent = `Artifact ${discoveredCount} of ${artifacts.length} discovered`;
-  progressBar.style.width = `${(discoveredCount / artifacts.length) * 100}%`;
-}
+const apiGet = (action) => apiRequest("GET", action);
+const apiPost = (action, data = {}) => apiRequest("POST", action, data);
 
 function setScanStatus(state, message) {
   scanFrame.classList.toggle("detected", state === "detected");
@@ -55,13 +80,7 @@ function setScanStatus(state, message) {
   scanStatus.classList.toggle("is-detected", state === "detected");
   scanStatus.classList.toggle("is-error", state === "error");
 
-  if (state === "detected") {
-    scanStatusIcon.textContent = "✓";
-  } else if (state === "error") {
-    scanStatusIcon.textContent = "!";
-  } else {
-    scanStatusIcon.textContent = "⌖";
-  }
+  scanStatusIcon.textContent = state === "detected" ? "✓" : state === "error" ? "!" : "⌖";
   scanStatusText.textContent = message;
 }
 
@@ -69,6 +88,87 @@ function resetScanVisuals() {
   setScanStatus("ready", "Camera is ready. Point it at the next artifact's QR code.");
   scanPreview.classList.remove("camera-active");
   scanLocked = false;
+}
+
+function updateProgress() {
+  progressLabel.textContent = `Artifact ${discoveredCount} of ${ARTIFACT_COUNT} discovered`;
+  progressBar.style.width = `${(discoveredCount / ARTIFACT_COUNT) * 100}%`;
+}
+
+function saveProgress() {
+  if (!progressStorageKey) return;
+  try {
+    localStorage.setItem(progressStorageKey, String(discoveredCount));
+  } catch (error) {
+    console.warn("Could not save journey progress in this browser:", error);
+  }
+}
+
+function restoreProgress(session) {
+  const sessionId = session?.session_id;
+  progressStorageKey = sessionId ? `exyowo-progress-${sessionId}` : null;
+  let savedCount = 0;
+
+  if (progressStorageKey) {
+    try {
+      savedCount = Number.parseInt(localStorage.getItem(progressStorageKey) || "0", 10);
+    } catch (error) {
+      console.warn("Could not restore journey progress:", error);
+    }
+  }
+
+  discoveredCount = Number.isFinite(savedCount)
+    ? Math.max(0, Math.min(savedCount, ARTIFACT_COUNT))
+    : 0;
+  updateProgress();
+}
+
+async function initializeApiJourney() {
+  if (journeyInitialized) return;
+
+  // createUser sets the HttpOnly visitor cookie on a first visit. The current
+  // backend returns "User already exists" for returning visitors, so that
+  // specific response is safe to ignore: the browser already has the cookie.
+  try {
+    await apiPost("createUser");
+  } catch (error) {
+    if (!/user already exists/i.test(error.message)) throw error;
+  }
+
+  apiTours = await apiGet("listTours");
+  if (!Array.isArray(apiTours) || apiTours.length === 0) {
+    throw new Error("No tours are currently available from the API.");
+  }
+
+  // Prefer the exhibit journey if the database contains several tours.
+  activeTour = apiTours.find((tour) => /ancient|expand your world|cincinnati/i.test(tour.name || ""))
+    || apiTours[0];
+
+  let session = await apiGet("getSession");
+
+  if (!session || session === false) {
+    await apiPost("startSession", { tour_id: activeTour.id });
+    session = await apiGet("getSession");
+  } else {
+    activeTour = apiTours.find((tour) => String(tour.id) === String(session.tour_id)) || activeTour;
+  }
+
+  if (!session || !session.session_id) {
+    throw new Error("The API did not return an active visitor session. Check that the visitor cookie is being sent with API requests.");
+  }
+
+  activeSession = session;
+  restoreProgress(activeSession);
+  journeyInitialized = true;
+
+  if (discoveredCount > 0) {
+    scanInstructions.textContent = "Welcome back! Continue by scanning the next artifact marker in your tour.";
+  }
+
+  if (discoveredCount >= ARTIFACT_COUNT) {
+    completionResult.hidden = false;
+    scanButton.hidden = true;
+  }
 }
 
 async function stopScanner() {
@@ -84,7 +184,7 @@ async function stopScanner() {
 }
 
 async function startScanner() {
-  if (scannerRunning || discoveredCount >= artifacts.length) return;
+  if (scannerRunning || discoveredCount >= ARTIFACT_COUNT) return;
 
   try {
     if (!scanner) scanner = new Html5Qrcode("qr-reader");
@@ -99,13 +199,10 @@ async function startScanner() {
       { facingMode: "environment" },
       { fps: 10, qrbox: { width: 250, height: 250 } },
       handleQrDetected,
-      () => {
-        // No QR code in this video frame; keep scanning without changing the UI.
-      }
+      () => {}
     );
 
     scannerRunning = true;
-    // Keep the action button disabled while the live camera is scanning.
     scanButton.disabled = true;
   } catch (error) {
     console.error("Error starting the scanner:", error);
@@ -118,13 +215,13 @@ async function startScanner() {
 
 function openArtifactModal() {
   modalStage = "match";
-  modalArtifactEyebrow.textContent = `SAMPLE MATCH ${discoveredCount} OF ${artifacts.length}`;
+  modalArtifactEyebrow.textContent = `ARTIFACT ${discoveredCount} OF ${ARTIFACT_COUNT}`;
   modalArtifactTitle.textContent = currentArtifact.name;
-  modalArtifactCopy.textContent = "You expanded your world! Click Explore this artifact to learn more about it, or Scan next artifact to continue on your journey.";
+  modalArtifactCopy.textContent = "You expanded your world! Explore this artifact or continue to the next stop.";
   exploreArtifactButton.textContent = "Explore this artifact";
   scanNextArtifactButton.hidden = false;
-  scanNextArtifactButton.textContent = discoveredCount >= artifacts.length
-    ? "Finish your journey"
+  scanNextArtifactButton.textContent = discoveredCount >= ARTIFACT_COUNT
+    ? "Continue"
     : "Scan next artifact";
   artifactModal.hidden = false;
   document.body.classList.add("modal-open");
@@ -134,98 +231,89 @@ function openArtifactModal() {
 function closeArtifactModal() {
   artifactModal.hidden = true;
   document.body.classList.remove("modal-open");
-  if (discoveredCount >= artifacts.length && !completionResult.hidden) {
-    completionResult.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  } else if (discoveredCount >= artifacts.length) {
-    completionResult.hidden = false;
-    completionResult.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-  if (discoveredCount >= artifacts.length) {
-    finishRestartButton.focus();
-  }
 }
 
-function showArtifactInvestigation() {
+async function showArtifactInvestigation() {
   modalStage = "investigation";
   modalArtifactEyebrow.textContent = "YOUR INVESTIGATION";
-  modalArtifactTitle.textContent = "Take a closer look";
-  modalArtifactCopy.textContent = currentArtifact.description;
-  exploreArtifactButton.textContent = discoveredCount >= artifacts.length
-    ? "Finish your journey"
+  modalArtifactTitle.textContent = currentArtifact.name;
+
+  // readMore marks the latest stop as explored, which contributes to the
+  // backend's archetype calculation. Fall back to the short description if
+  // the API has no extended description configured for this object.
+  try {
+    const extendedDescription = await apiGet("readMore");
+    modalArtifactCopy.textContent = typeof extendedDescription === "string" && extendedDescription.trim()
+      ? extendedDescription
+      : currentArtifact.description;
+  } catch (error) {
+    console.warn("Could not record/read the extended artifact description:", error);
+    modalArtifactCopy.textContent = currentArtifact.description;
+  }
+
+  exploreArtifactButton.textContent = discoveredCount >= ARTIFACT_COUNT
+    ? "Continue"
     : "Back to scanning";
   scanNextArtifactButton.hidden = true;
 }
 
 async function handleQrDetected(decodedText) {
-  // html5-qrcode can report the same code on several consecutive frames.
   if (scanLocked) return;
-
-  const expectedCode = String(discoveredCount + 1);
-  if (String(decodedText).trim() !== expectedCode) {
-    setScanStatus("error", "That isn't the next artifact. Find the marker for the next stop and try again.");
-    return;
-  }
-
   scanLocked = true;
-  currentArtifact = artifacts[discoveredCount];
-  discoveredCount += 1;
 
-  setScanStatus("detected", `${currentArtifact.name} detected!`);
-  scanInstructions.textContent = discoveredCount < artifacts.length
-    ? "Artifact found! Explore this match, then scan the next artifact marker to continue your journey."
-    : "You found all four artifacts! Explore this match, then finish your journey.";
+  try {
+    // QR payload is the database object_id. The backend determines whether
+    // this is the correct next object in the visitor's active tour.
+    const result = await apiPost("scan", { object_id: String(decodedText).trim() });
 
-  completionResult.hidden = true;
-  updateProgress();
+    if (!result || typeof result !== "object" || !result.name) {
+      throw new Error("The scan was accepted, but the API did not return artifact details.");
+    }
 
-  // Keep the existing camera stream alive between artifacts so the browser
-  // does not need to request camera access again for every scan.
-  // Stop it only after the fourth artifact has been found.
-  if (discoveredCount >= artifacts.length) {
-    await stopScanner();
-    scanButton.hidden = true;
-  } else {
-    // The scanner remains active, but scanLocked prevents duplicate matches
-    // until the visitor chooses one of the two actions in the pop-up.
-    scanButton.textContent = "Scanning paused";
-    scanButton.disabled = true;
+    currentArtifact = {
+      name: result.name,
+      description: result.description || "Explore this artifact to learn more."
+    };
+    discoveredCount = Math.min(discoveredCount + 1, ARTIFACT_COUNT);
+    saveProgress();
+    updateProgress();
+
+    setScanStatus("detected", `${currentArtifact.name} detected!`);
+    scanInstructions.textContent = discoveredCount < ARTIFACT_COUNT
+      ? "Artifact found! Explore this match, then scan the next artifact marker."
+      : "You found all four artifacts! Explore this match, then choose what to do next.";
+
+    completionResult.hidden = true;
+
+    if (discoveredCount >= ARTIFACT_COUNT) {
+      await stopScanner();
+      scanButton.hidden = true;
+    } else {
+      scanButton.textContent = "Scanning paused";
+      scanButton.disabled = true;
+    }
+
+    openArtifactModal();
+  } catch (error) {
+    console.warn("QR scan was not accepted:", error);
+    setScanStatus("error", /not the next item/i.test(error.message)
+      ? "That isn't the next artifact in your tour. Find the marker for the next stop and try again."
+      : error.message);
+    // Briefly lock callbacks so one incorrect QR code does not flood the API.
+    window.setTimeout(() => { scanLocked = false; }, 1200);
   }
-  openArtifactModal();
 }
-
-function resetJourney() {
-  discoveredCount = 0;
-  currentArtifact = null;
-  scanInstructions.textContent = "Find the Cincinnati city fossil marker in the exhibit and scan it to begin your investigation.";
-  scanButton.textContent = "Try a sample scan";
-  scanButton.disabled = false;
-  scanButton.hidden = false;
-  closeArtifactModal();
-  completionResult.hidden = true;
-  resetScanVisuals();
-  updateProgress();
-}
-
-diveButton.addEventListener("click", () => showScreen(instructionScreen));
-getStartedButton.addEventListener("click", () => showScreen(scanScreen));
-backToInstructionsButton.addEventListener("click", async () => {
-  await stopScanner();
-  scanButton.disabled = false;
-  scanButton.textContent = discoveredCount > 0 ? "Scan Next Artifact" : "Try a sample scan";
-  showScreen(instructionScreen);
-});
 
 async function resumeScanningAfterModal() {
   closeArtifactModal();
-  if (discoveredCount >= artifacts.length) {
+
+  if (discoveredCount >= ARTIFACT_COUNT) {
     completionResult.hidden = false;
     completionResult.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    finishRestartButton.focus();
+    viewArchetypeButton.focus();
     return;
   }
 
-  // Reset the green detection frame and unlock QR callbacks. The current
-  // html5-qrcode stream is reused, so no new permission prompt is needed.
   resetScanVisuals();
   if (scannerRunning) {
     scanStatusText.textContent = "Looking for the next QR code…";
@@ -233,48 +321,113 @@ async function resumeScanningAfterModal() {
     scanButton.textContent = "Scanning…";
     scanButton.disabled = true;
   } else {
-    // Recovery path in case the browser or device stopped the stream.
     await startScanner();
   }
 }
 
-scanButton.addEventListener("click", async () => {
-  // This button is used to start the first scan or recover a stopped stream.
-  await startScanner();
+async function viewMyArchetype() {
+  viewArchetypeButton.disabled = true;
+  endExperienceButton.disabled = true;
+  viewArchetypeButton.textContent = "Calculating your archetype…";
+
+  try {
+    await stopScanner();
+    await apiPost("endSession");
+    const result = await apiPost("setArchetype");
+
+    if (!result?.archetype) {
+      throw new Error("The API did not return an archetype. Please check the backend response.");
+    }
+
+    sessionStorage.setItem("exyowo-archetype-result", JSON.stringify(result.archetype));
+    window.location.href = "archetype-result.html";
+  } catch (error) {
+    console.error("Could not calculate archetype:", error);
+    viewArchetypeButton.disabled = false;
+    endExperienceButton.disabled = false;
+    viewArchetypeButton.textContent = "View My Archetype";
+    setScanStatus("error", error.message);
+  }
+}
+
+async function endMyExperience() {
+  endExperienceButton.disabled = true;
+  viewArchetypeButton.disabled = true;
+  endExperienceButton.textContent = "Ending your experience…";
+
+  try {
+    await stopScanner();
+    await apiPost("endSession");
+    if (progressStorageKey) {
+      try { localStorage.removeItem(progressStorageKey); } catch {}
+    }
+    completionResult.hidden = true;
+    thankYouResult.hidden = false;
+    thankYouResult.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (error) {
+    console.error("Could not end the session:", error);
+    endExperienceButton.disabled = false;
+    viewArchetypeButton.disabled = false;
+    endExperienceButton.textContent = "End My Experience";
+    setScanStatus("error", error.message);
+  }
+}
+
+async function showScreen(screenToShow) {
+  welcomeScreen.hidden = screenToShow !== welcomeScreen;
+  instructionScreen.hidden = screenToShow !== instructionScreen;
+  scanScreen.hidden = screenToShow !== scanScreen;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+diveButton.addEventListener("click", () => showScreen(instructionScreen));
+
+getStartedButton.addEventListener("click", async () => {
+  getStartedButton.disabled = true;
+  try {
+    await initializeApiJourney();
+    await showScreen(scanScreen);
+    if (discoveredCount >= ARTIFACT_COUNT) {
+      completionResult.hidden = false;
+      scanButton.hidden = true;
+    } else {
+      await startScanner();
+    }
+  } catch (error) {
+    console.error("Could not initialize the visitor journey:", error);
+    alert(`The exhibit journey could not connect to the API.\n\n${error.message}\n\nMake sure the frontend and API are being served from the same local website and that the database is running.`);
+  } finally {
+    getStartedButton.disabled = false;
+  }
 });
+
+backToInstructionsButton.addEventListener("click", async () => {
+  await stopScanner();
+  scanButton.disabled = false;
+  scanButton.textContent = discoveredCount > 0 ? "Scan Next Artifact" : "Start scanning";
+  showScreen(instructionScreen);
+});
+
+scanButton.addEventListener("click", startScanner);
 
 exploreArtifactButton.addEventListener("click", async () => {
   if (modalStage === "match") {
-    showArtifactInvestigation();
+    await showArtifactInvestigation();
     return;
   }
-
-  // In the investigation view, Back to scanning immediately resumes the
-  // camera; visitors do not need to press the button beneath the preview.
   await resumeScanningAfterModal();
 });
 
 scanNextArtifactButton.addEventListener("click", resumeScanningAfterModal);
+viewArchetypeButton.addEventListener("click", viewMyArchetype);
+endExperienceButton.addEventListener("click", endMyExperience);
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !artifactModal.hidden) {
-    // Treat Escape as choosing the non-investigation path, avoiding a closed
-    // pop-up that leaves the scanner locked.
     resumeScanningAfterModal();
   }
 });
 
-async function restartExperience() {
-  await stopScanner();
-  resetJourney();
-  showScreen(welcomeScreen);
-}
-
-finishRestartButton.addEventListener("click", () => {
-  window.location.href = "games/index.html";
-});
-
-// Stop the camera when the visitor leaves the page.
 window.addEventListener("pagehide", () => {
   if (scanner && scannerRunning) scanner.stop().catch(() => {});
 });

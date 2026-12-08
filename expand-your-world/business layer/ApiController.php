@@ -241,8 +241,11 @@ class ApiController{
         }
 
         foreach ($stops as $stop) {
-            $engagementPoints = ((int) $stop['duration_seconds'] > 90 ? 1 : 0)
-                + ((int) $stop['read_more'] === 1 ? 1 : 0);
+            // Learn More is the stronger signal (2 points); spending at least
+            // 90 seconds at the object adds 1 point. Scores per object: 0-3.
+            $readMorePoints = ((int) $stop['read_more'] === 1) ? 2 : 0;
+            $timePoints = ((int) $stop['duration_seconds'] >= 90) ? 1 : 0;
+            $engagementPoints = $readMorePoints + $timePoints;
             $objectId = (int) $stop['object_id'];
 
             foreach ($interestByObject[$objectId] ?? [] as $archetypeName => $interestRank) {
@@ -252,7 +255,10 @@ class ApiController{
 
         $highestScore = max($scores);
         $winners = array_keys($scores, $highestScore, true);
-        $archetypeName = count($winners) > 1 ? 'Research Student' : $winners[0];
+        // No engagement or an exact tie means there is no clear archetype match.
+        $archetypeName = ($highestScore === 0 || count($winners) > 1)
+            ? 'Research Student'
+            : $winners[0];
         $archetype = (new Archetypes($this->db))->read($archetypeName);
         if (!$archetype) {
             return ['exception' => 'The selected archetype is not configured'];
@@ -263,8 +269,10 @@ class ApiController{
         return [
             'body' => [
                 'archetype' => $archetype,
-                'score' => $highestScore,
+                'scores' => $scores,
+                'highest_score' => $highestScore,
                 'tie' => count($winners) > 1,
+                'used_dummy_profile' => $archetypeName === 'Research Student',
             ],
         ];
     }

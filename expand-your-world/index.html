@@ -57,10 +57,10 @@
         <div class="scan-frame" aria-hidden="true" id="scan-frame"><span></span></div>
         <div class="scan-preview-copy" id="scanStatus" role="status" aria-live="polite">
           <span class="status-icon" aria-hidden="true">⌖</span>
-          <p>Camera is ready. Press “Try a sample scan” to begin.</p>
+          <p>Camera is ready. Press “Start scanning” to begin.</p>
         </div>
       </div>
-      <button class="primary-button" id="scanButton" type="button">Try a sample scan</button>
+      <button class="primary-button" id="scanButton" type="button">Start scanning</button>
       <button class="text-button" id="backToInstructionsButton" type="button">Back to instructions</button>
       <section class="artifact-modal" id="artifactModal" role="dialog" aria-modal="true" aria-labelledby="modalArtifactTitle" aria-describedby="modalArtifactCopy" hidden>
         <div class="artifact-modal-backdrop" aria-hidden="true"></div>
@@ -77,11 +77,16 @@
       <article class="artifact-result completion-result" id="completionResult" hidden>
         <p class="eyebrow">JOURNEY COMPLETE</p>
         <h2>You expanded your world!</h2>
-        <p>You discovered all four artifacts in this sample experience. You have completed the four-artifact journey! Continue to the next step to reveal your archetype.</p>
+        <p>You discovered all four artifacts in your journey. What would you like to do next?</p>
         <div class="completion-actions">
-          <button class="primary-button" id="finishRestartButton" type="button">Choose from all experiences</button>
-          <a class="secondary-button" href="archetype-result.html">Reveal a demo archetype</a>
+          <button class="primary-button" id="viewArchetypeButton" type="button">View My Archetype</button>
+          <button class="secondary-button" id="endExperienceButton" type="button">End My Experience</button>
         </div>
+      </article>
+      <article class="artifact-result completion-result" id="thankYouResult" hidden>
+        <p class="eyebrow">THANK YOU FOR EXPLORING</p>
+        <h2>Your journey has ended.</h2>
+        <p>Thank you for expanding your world with Cincinnati Museum Center!</p>
       </article>
     </section>
   </main>
