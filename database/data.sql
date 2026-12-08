@@ -73,7 +73,7 @@ INSERT INTO Archetype_Interest (archetype, object, tour, interest, position) VAL
 ('Scout', 1, 1, 2, 1),
 ('Scout', 2, 1, 4, 2),
 ('Scout', 3, 1, 3, 3),
-('Scout', 4, 1, 1, 4)
+('Scout', 4, 1, 1, 4);
 
 
 INSERT INTO Users (id, is_guest) VALUES
@@ -82,11 +82,11 @@ INSERT INTO Users (id, is_guest) VALUES
 ('c8f9b2a1-e4d7-4632-9018-f2b3c4d5e6f7', 1);
 
 -- User 1 has one completed session and one active session; only one is active.
---INSERT INTO Sessions (user_id, ended_at, active, tour_id, archetype, feedback_text) VALUES
---('550e8400-e29b-41d4-a716-446655440000', DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 60 MINUTE), NULL, 1, 'Storyteller', 'The tour was informative and easy to follow.'),
---('550e8400-e29b-41d4-a716-446655440000', NULL, 1, 2, 'Lab Specialist', NULL),
---('a3b8c4d2-f9e1-4589-b271-9c8d7e6f5a4b', NULL, 1, 1, 'Research Student', NULL),
---('c8f9b2a1-e4d7-4632-9018-f2b3c4d5e6f7', DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 20 HOUR), NULL, 2, 'Mapper', NULL);
+INSERT INTO Sessions (user_id, ended_at, active, tour_id, archetype, feedback_text) VALUES
+('550e8400-e29b-41d4-a716-446655440000', DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 60 MINUTE), NULL, 1, 'Storyteller', 'The tour was informative and easy to follow.'),
+('550e8400-e29b-41d4-a716-446655440000', NULL, 1, 2, 'Lab Specialist', NULL),
+('a3b8c4d2-f9e1-4589-b271-9c8d7e6f5a4b', NULL, 1, 1, 'Research Student', NULL),
+('c8f9b2a1-e4d7-4632-9018-f2b3c4d5e6f7', DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 20 HOUR), NULL, 2, 'Mapper', NULL);
 
 INSERT INTO Sessions_Pictures (session_id, image_url) VALUES
 (1, 'https://picsum.photos/id/1075/400/300');
@@ -108,3 +108,5 @@ INSERT INTO Stops (session_id, object_id, time_of_stop, read_more, feedback_text
 (4, 5, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 23 HOUR), 0, NULL),
 (4, 2, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 22 HOUR), 1, 'An amazing piece of space history.'),
 (4, 3, DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 21 HOUR), 0, 'The scale is impressive.');
+
+
